@@ -35,7 +35,7 @@ from src.data.source_decision import chosen_source
 from src.data.spatial_split import fold_count, split_fingerprint_hash
 from src.xai import common
 
-MONOGRAPH_SCHEMA_VERSION = 3
+MONOGRAPH_SCHEMA_VERSION = 4
 MODEL_ORDER = synthesis.MODEL_ORDER
 MODEL_LABELS = synthesis.MODEL_LABELS
 MODEL_COLORS = synthesis.MODEL_COLORS
@@ -167,7 +167,7 @@ FIGURE_CATALOG: dict[str, FigureSpec] = {
     "stratum_performance": FigureSpec(
         "Resultados",
         "IoU médio por densidade de café no patch (barras de erro: desvio padrão): "
-        "talhões com pouca café tendem a ser mais difíceis para os dois modelos.",
+        "talhões com pouco café tendem a ser mais difíceis para os dois modelos.",
     ),
     "xai_panel": FigureSpec(
         "Resultados",
@@ -1918,6 +1918,12 @@ def render_stratum_performance(data: MonographData, context: RenderContext) -> d
     return _render(_build, context, height_cm=6.8)
 
 
+def _patch_location(patch_id: str) -> str:
+    """Posição do patch na grade (linha e coluna) em vez do identificador bruto."""
+    grid = spatial_inference.parse_patch_grid(patch_id)
+    return f"recorte da linha {grid[0]}, coluna {grid[1]}" if grid else f"recorte {patch_id}"
+
+
 def render_xai_panel(data: MonographData, context: RenderContext) -> dict[str, bytes]:
     """Mapa de calor dos dois modelos no mesmo talhão e relevância dentro/fora."""
     panel = data.xai_panel
@@ -1925,7 +1931,7 @@ def render_xai_panel(data: MonographData, context: RenderContext) -> dict[str, b
         raise ValueError("Mapas de explicabilidade indisponíveis.")
 
     def _build(plt: Any, figure: Any) -> None:
-        grid = figure.add_gridspec(2, 4, height_ratios=(3.2, 1.0))
+        grid = figure.add_gridspec(2, 4, height_ratios=(1.0, 0.5))
         axes = [figure.add_subplot(grid[0, index]) for index in range(4)]
         axes[0].imshow(panel.image_rgb)
         axes[0].set_title("Imagem", fontsize=9)
@@ -1986,12 +1992,12 @@ def render_xai_panel(data: MonographData, context: RenderContext) -> dict[str, b
         bars_axis.set_ylim(0, 1.05)
         bars_axis.set_ylabel("relevância média")
         bars_axis.set_title(
-            f"O modelo olha para o café? (talhão {panel.patch_id}, dobra {panel.fold})",
+            f"O modelo olha para o café? ({_patch_location(panel.patch_id)}, dobra {panel.fold})",
             fontsize=9,
         )
         bars_axis.legend(loc="upper right", ncol=2)
 
-    return _render(_build, context, height_cm=11.0)
+    return _render(_build, context, height_cm=9.0)
 
 
 def render_summary_card(data: MonographData, context: RenderContext) -> dict[str, bytes]:
@@ -2025,7 +2031,7 @@ def render_summary_card(data: MonographData, context: RenderContext) -> dict[str
                 0.30,
                 "Diferença (SegFormer − U-Net)",
                 _signed_points(delta),
-                "#c62828",
+                COLOR_REFERENCE,
             ),
             (
                 0.73,

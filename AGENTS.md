@@ -155,8 +155,8 @@ All planned stages `00`–`17` are implemented and versioned. Stage-by-stage det
 
 ### Explainability
 
-- **Grad-CAM (`13`):** deepest encoder (`encoders[-1]`), score over the reference coffee region, min-max normalization restricted to valid pixels.
-- **Attention Rollout (`14`):** last hierarchical stage (square attention), mean heads, residual connections, row normalization, layer composition; query tokens weighted by the predicted coffee probability (valid pixels only) to avoid attention-sink accumulation. Attention is extracted with `output_attentions=True` in `eager` mode.
+- **Grad-CAM (`13`):** deepest encoder (`encoders[-1]`), score over the reference coffee region, min-max normalization restricted to valid pixels; explains the same patches as Attention Rollout (`select_shared_patches`).
+- **Attention Rollout (`14`):** last hierarchical stage (square attention), mean heads, residual connections, row normalization, layer composition; query tokens weighted by the predicted coffee probability (valid pixels only) to avoid attention-sink accumulation; map saturated at the 95th percentile of valid pixels (`percentile_95`) because the corner sink still dominated the min-max scale. Attention is extracted with `output_attentions=True` in `eager` mode.
 - Known limits: few explained patches, gradient- and attention-based maps are not directly comparable, no fidelity evaluation.
 
 ### Synthesis, dissemination and communication

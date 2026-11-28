@@ -30,7 +30,6 @@ from src.data.source_decision import chosen_source
 from src.evaluation import (
     load_evaluation_summary,
     load_model,
-    load_model_patch_metrics,
     summary_is_current,
 )
 from src.xai import common
@@ -250,8 +249,9 @@ def run_gradcam(
             "reexecute a avaliação antes do Grad-CAM."
         )
     summary = load_evaluation_summary(storage_paths, MODEL_NAME, source)
-    patch_metrics = load_model_patch_metrics(storage_paths, MODEL_NAME, source)
-    selected = common.select_representative_patches(patch_metrics, max_patches=max_patches)
+    selected = common.select_shared_patches(
+        storage_paths, source, MODEL_NAME, max_patches=max_patches
+    )
     if not selected:
         raise ValueError(f"Nenhum patch disponível para o Grad-CAM na fonte {source}.")
     fingerprint = gradcam_fingerprint(summary, selected, source)

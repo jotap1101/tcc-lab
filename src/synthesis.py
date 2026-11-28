@@ -34,7 +34,7 @@ from src.data.source_decision import chosen_source
 from src.data.spatial_split import fold_count
 from src.xai import attention_rollout, common, gradcam
 
-SYNTHESIS_SCHEMA_VERSION = 2
+SYNTHESIS_SCHEMA_VERSION = 3
 MODEL_ORDER = ("unet", "segformer")
 MODEL_LABELS = figstyle.MODEL_LABELS
 MODEL_COLORS = figstyle.MODEL_COLORS
@@ -747,6 +747,15 @@ def run_synthesis(
         xai_summary["mean_inside"] = float(xai_table["relevance_inside"].mean())
         xai_summary["mean_outside"] = float(xai_table["relevance_outside"].mean())
         xai_summary["mean_difference"] = float(xai_table["relevance_difference"].mean())
+        # Os métodos não são comparáveis entre si: a média por modelo é a leitura correta
+        xai_summary["by_model"] = {
+            str(name): {
+                "mean_inside": float(group["relevance_inside"].mean()),
+                "mean_outside": float(group["relevance_outside"].mean()),
+                "mean_difference": float(group["relevance_difference"].mean()),
+            }
+            for name, group in xai_table.groupby("model")
+        }
     summary = {
         "schema_version": SYNTHESIS_SCHEMA_VERSION,
         "source_name": source,

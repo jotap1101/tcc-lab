@@ -931,7 +931,14 @@ def render_threshold_figure(payload: dict[str, Any]) -> dict[str, bytes]:
             color = figstyle.MODEL_COLORS[model_name]
             curve = analysis["pr_curve"]
             label = f"{MODEL_LABELS[model_name]} (AP = {analysis['average_precision']:.3f})"
-            axes[0].plot(curve["recall"], curve["precision"], color=color, label=label)
+            # Exclui o ponto degenerado (revocação 0): nada predito, precisão nula por definição
+            kept = [index for index, value in enumerate(curve["recall"]) if value > 0.0]
+            axes[0].plot(
+                [curve["recall"][index] for index in kept],
+                [curve["precision"][index] for index in kept],
+                color=color,
+                label=label,
+            )
             fixed = analysis["fixed"]["metrics"]
             axes[0].scatter(
                 [fixed["recall"]], [fixed["precision"]], color=color, marker="o", s=26, zorder=4

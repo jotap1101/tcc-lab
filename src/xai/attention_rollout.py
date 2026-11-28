@@ -36,7 +36,6 @@ from src.data.source_decision import chosen_source
 from src.evaluation import (
     load_evaluation_summary,
     load_model,
-    load_model_patch_metrics,
     summary_is_current,
 )
 from src.xai import common
@@ -48,7 +47,10 @@ HEAD_REDUCTION = "mean"
 TOKEN_REDUCTION = "mean"
 QUERY_WEIGHTING = "predicted_coffee_probability"
 RESIDUAL = True
-NORMALIZATION = "min_max"
+NORMALIZATION = "percentile_95"
+NORMALIZATION_QUANTILE = (
+    0.95  # satura o topo do mapa para que um token-sumidouro não domine a escala
+)
 ATTENTION_IMPLEMENTATION = "eager"
 
 
@@ -242,7 +244,9 @@ def compute_attention_rollout(
     probabilidade predita de café (restrita aos pixels válidos de ``valid_mask``),
     de modo que o mapa indique quais tokens sustentam as consultas de café. O mapa
     é reamostrado para a resolução da entrada e normalizado em [0, 1] apenas sobre
-    os pixels válidos. Retorna o mapa float32 e seus metadados de escopo.
+    os pixels válidos, saturando no percentil 95 para que um token que concentra
+    atenção (*attention sink*, no lado das chaves) não domine a escala do mapa.
+    Retorna o mapa float32 e seus metadados de escopo.
     """
     if image.dim() == 3:
         image = image.unsqueeze(0)
@@ -288,7 +292,7 @@ def compute_attention_rollout(
     if not bool(valid.any()):
         valid = torch.ones_like(rollout, dtype=torch.bool)
     minimum = float(rollout[valid].min())
-    maximum = float(rollout[valid].max())
+    maximum = float(torch.quantile(rollout[valid].float(), NORMALIZATION_QUANTILE))
     if maximum <= minimum:
         normalized = np.zeros(tuple(image.shape[-2:]), dtype=np.float32)
     else:
@@ -377,8 +381,9 @@ def run_attention_rollout(
             "reexecute a avaliação antes do Attention Rollout."
         )
     summary = load_evaluation_summary(storage_paths, MODEL_NAME, source)
-    patch_metrics = load_model_patch_metrics(storage_paths, MODEL_NAME, source)
-    selected = common.select_representative_patches(patch_metrics, max_patches=max_patches)
+    selected = common.select_shared_patches(
+        storage_paths, source, MODEL_NAME, max_patches=max_patches
+    )
     if not selected:
         raise ValueError(f"Nenhum patch disponível para o Attention Rollout na fonte {source}.")
     fingerprint = attention_rollout_fingerprint(summary, selected, source)

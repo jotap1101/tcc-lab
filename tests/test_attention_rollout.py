@@ -213,6 +213,10 @@ def _write_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[
         patch_file = evaluation.patch_metrics_path(paths, "segformer", TEST_SOURCE, fold)
         patch_file.parent.mkdir(parents=True, exist_ok=True)
         frame.to_parquet(patch_file, index=False)
+        # O segundo modelo é necessário para a seleção compartilhada de patches
+        other_file = evaluation.patch_metrics_path(paths, "unet", TEST_SOURCE, fold)
+        other_file.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(other_file, index=False)
         prediction_file = evaluation.predictions_path(paths, "segformer", TEST_SOURCE, fold)
         np.savez_compressed(
             prediction_file,

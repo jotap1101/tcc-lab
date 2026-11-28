@@ -123,6 +123,52 @@ def select_representative_patches(
     return selected
 
 
+MIN_COFFEE_RATIO = 0.05  # patches com menos café que isso são pouco informativos para explicação
+SHARED_MODELS = ("unet", "segformer")
+
+
+def select_shared_patches(
+    storage_paths: dict[str, Path],
+    source_name: str,
+    model_name: str,
+    max_patches: int = 4,
+    min_coffee_ratio: float = MIN_COFFEE_RATIO,
+) -> list[dict[str, Any]]:
+    """Seleciona os mesmos patches para os dois modelos, com o IoU do modelo pedido.
+
+    A seleção usa o IoU médio dos dois modelos e exclui patches com proporção de
+    café abaixo de ``min_coffee_ratio``, de modo que Grad-CAM e Attention Rollout
+    expliquem os mesmos talhões. O IoU informado é o de ``model_name``.
+    """
+    from src.evaluation import load_evaluation_summary, load_patch_metrics
+
+    folds = [
+        int(item["fold"])
+        for item in load_evaluation_summary(storage_paths, model_name, source_name)["per_fold"]
+    ]
+    frames = {
+        name: pd.concat(
+            [load_patch_metrics(storage_paths, name, source_name, fold) for fold in folds],
+            ignore_index=True,
+        ).set_index("patch_id")
+        for name in SHARED_MODELS
+    }
+    shared = frames[SHARED_MODELS[0]].index.intersection(frames[SHARED_MODELS[1]].index)
+    base = frames[SHARED_MODELS[0]].loc[shared].copy()
+    base["iou"] = sum(
+        frames[name].loc[shared, "iou"].astype(float) for name in SHARED_MODELS
+    ) / len(SHARED_MODELS)
+    base = base.reset_index()
+    eligible = base[base["coffee_ratio"] >= min_coffee_ratio]
+    selected = select_representative_patches(
+        eligible if len(eligible) >= max_patches else base, max_patches=max_patches
+    )
+    own_iou = frames[model_name]["iou"]
+    for item in selected:
+        item["iou"] = float(own_iou.loc[item["patch_id"]])
+    return selected
+
+
 def load_patch_sample(
     storage_paths: dict[str, Path],
     manifest: pd.DataFrame,
@@ -173,6 +219,8 @@ def render_heatmap_figure(
 ) -> dict[str, bytes]:
     """Por recorte: imagem RGB, referência, mapa de relevância e sobreposição.
 
+    A normalização e o uso exclusivo de pixels válidos constam da legenda da figura.
+
     ``samples`` expõe `image_rgb`, `reference`, `label`, `fold` e `iou`;
     ``heatmaps`` traz os mapas normalizados em [0, 1] na mesma ordem.
     """
@@ -214,9 +262,9 @@ def render_heatmap_figure(
             ax=axes[:, 2:].ravel().tolist(),
             orientation="horizontal",
             location="bottom",
-            shrink=0.5,
+            shrink=0.6,
             aspect=40,
-            label=f"Relevância normalizada ({method}, apenas pixels válidos)",
+            label="Relevância normalizada (0 a 1)",
         )
 
     return figstyle.render_publication(_build, height_cm=3.9 * len(samples) + 2.2)

@@ -93,7 +93,16 @@ média ± desvio entre dobras (desvio populacional) expressa estabilidade.
   média das cabeças, conexões residuais, composição das camadas; os tokens de
   consulta são ponderados pela probabilidade predita de café e a normalização usa
   apenas pixels válidos (a média uniforme original acumulava relevância em um
-  token de canto, um *attention sink*).
+  token de canto, um *attention sink*). Mesmo com a ponderação, o token de canto
+  ainda concentrava atenção no lado das chaves e dominava a escala; por isso o
+  mapa é normalizado em [0, 1] **saturando no percentil 95** dos pixels válidos
+  (`normalization = percentile_95`). Os pixels saturados indicam "alta relevância",
+  não um máximo único.
+- **Patches explicados:** os dois métodos explicam os **mesmos** patches
+  (`select_shared_patches`): seleção pelo IoU médio dos dois modelos, apenas
+  patches com ao menos 5% de café (evita explicar recortes quase sem café); o IoU
+  exibido é o de cada modelo. A relevância dentro × fora é resumida por modelo
+  (`xai.by_model` em `summary.json`), nunca misturando os métodos.
 - **Limites:** o decodificador All-MLP usa os quatro estágios, mas o Rollout cobre
   só o último; mapas de gradiente e de atenção **não têm a mesma escala** nem a
   mesma natureza, então o contraste dentro × fora de um método não é comparável

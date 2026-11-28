@@ -150,6 +150,10 @@ def _write_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[
         patch_file = evaluation.patch_metrics_path(paths, "unet", TEST_SOURCE, fold)
         patch_file.parent.mkdir(parents=True, exist_ok=True)
         frame.to_parquet(patch_file, index=False)
+        # O segundo modelo é necessário para a seleção compartilhada de patches
+        other_file = evaluation.patch_metrics_path(paths, "segformer", TEST_SOURCE, fold)
+        other_file.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(other_file, index=False)
         prediction_file = evaluation.predictions_path(paths, "unet", TEST_SOURCE, fold)
         np.savez_compressed(
             prediction_file,
@@ -315,3 +319,16 @@ def test_gradcam_normalizes_only_over_valid_pixels() -> None:
 
     assert float(cam[:, 8:].max()) == 0.0
     assert float(cam[:, :8].max()) in (0.0, pytest.approx(1.0))
+
+
+def test_select_shared_patches_uses_both_models(tmp_path, monkeypatch) -> None:
+    """A seleção compartilhada deve ser determinística e devolver o IoU do modelo pedido."""
+    paths = _write_environment(tmp_path, monkeypatch)
+
+    first = common.select_shared_patches(paths, TEST_SOURCE, "unet")
+    second = common.select_shared_patches(paths, TEST_SOURCE, "unet")
+
+    assert first == second
+    assert len(first) == 4
+    own = evaluation.load_model_patch_metrics(paths, "unet", TEST_SOURCE).set_index("patch_id")
+    assert all(item["iou"] == float(own.loc[item["patch_id"], "iou"]) for item in first)

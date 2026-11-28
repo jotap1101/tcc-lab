@@ -297,7 +297,7 @@ Baselines ficam em `models/{model}/{fonte}_v1/`, `artifacts/metrics|runs/{model}
   - rollout na última etapa do codificador hierárquico (atenção quadrada, redução espacial 1:1);
   - média das cabeças, conexões residuais (`+ I`), normalização das linhas e composição das camadas;
   - sem token CLS, a relevância é a média das linhas **ponderada pela probabilidade predita de café** (restrita aos pixels válidos), o que evita o acúmulo em *attention sinks* (`ATTENTION_ROLLOUT_SCHEMA_VERSION = 2`);
-  - normalização apenas sobre pixels válidos; mesmos critérios determinísticos de seleção do estágio 13;
+  - normalização apenas sobre pixels válidos, saturada no percentil 95 (`percentile_95`) para que um token-sumidouro de canto não domine a escala; mesmos patches do estágio 13 (`select_shared_patches`: IoU médio dos dois modelos, ≥ 5% de café);
   - mapa persistido em `artifacts/xai/attention_rollout/segformer/<fonte>/` e figura (PNG + PDF);
   - atenção extraída em modo `eager`, apenas forward (GPU quando disponível, CPU como fallback);
   - reutiliza apenas quando resumo do estágio 11, pesos das dobras e configuração coincidem.
