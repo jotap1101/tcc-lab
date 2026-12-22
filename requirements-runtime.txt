@@ -3,7 +3,7 @@
 # Suportam Python 3.10+.
 torch==2.14.0
 torchvision==0.29.0
-transformers==5.17.0
+transformers==5.20.2
 earthengine-api==1.7.43
 geopandas==1.1.4
 pyogrio==0.13.0
